@@ -1,0 +1,11 @@
+{
+  "name": "brainmapping",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=26" },
+  "scripts": {
+    "serve": "node src/server.ts",
+    "ingest": "node src/cli.ts ingest",
+    "stats": "node src/cli.ts stats"
+  }
+}

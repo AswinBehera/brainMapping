@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "brainmapping": { "command": "node", "args": ["src/mcp.ts"] }
+  }
+}

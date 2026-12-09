@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>brainMapping</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="board" tabindex="0">
+    <div id="world">
+      <svg id="wires"></svg>
+      <div id="layer"></div>
+    </div>
+  </div>
+
+  <header id="bar">
+    <div class="mark"><b>brainMapping</b><span id="tally"></span></div>
+    <label class="search"><input id="q" type="search" placeholder="search sparks  /" autocomplete="off"></label>
+    <nav id="sources"></nav>
+    <button id="fit" title="fit everything (0)">fit</button>
+  </header>
+
+  <aside id="diet" aria-label="where your ideas come from"></aside>
+
+  <aside id="panel" hidden>
+    <button class="close" aria-label="close">×</button>
+    <div id="panel-body"></div>
+  </aside>
+
+  <div id="hint">drag to pan · pinch or ⌘-scroll to zoom · drop a spark on a project to tie it · double-click empty paper to write a thought</div>
+  <form id="jot" hidden><textarea rows="3" placeholder="a thought…"></textarea><div><button>keep</button> <span>⌘↵</span></div></form>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
