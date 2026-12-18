@@ -17,7 +17,7 @@ export const DATA = process.env.BRAIN_DATA ?? join(ROOT, "data");
 export const MEDIA = join(DATA, "media");
 
 export type Source =
-  | "arc" | "obsidian" | "pinterest" | "x" | "youtube" | "instagram" | "notion" | "manual";
+  | "arc" | "obsidian" | "pinterest" | "x" | "youtube" | "instagram" | "notion" | "whatsapp" | "manual";
 
 export type SparkStatus =
   | "raw"       // just ingested, nobody has looked at it
@@ -26,7 +26,7 @@ export type SparkStatus =
   | "sprouted"  // you wrote a thought about it
   | "compost";  // you decided it's not worth keeping on the board
 
-export type NodeType = "project" | "thread" | "thought" | "candidate";
+export type NodeType = "project" | "thread" | "thought" | "candidate" | "person";
 
 export type Rel =
   | "feeds"     // spark → project: useful material for it
@@ -34,7 +34,10 @@ export type Rel =
   | "sparked"   // spark → thought: the thought came from this save
   | "member"    // spark → candidate: part of a cluster that might become a project
   | "grew"      // thought/candidate → project: this is where a project came from
-  | "related";  // anything ↔ anything
+  | "related"   // anything ↔ anything
+  | "shared"    // spark → person: it came up with them (they sent it, you sent it to them, or you talked it through)
+  | "helps"     // person → project: they have given this project something (an idea, feedback, a test, code, an intro)
+  | "nurturing";// person → project: you are bringing them along so they can help with it later
 
 export interface SparkIn {
   source: Source;
@@ -109,6 +112,17 @@ function migrate(d: DatabaseSync) {
     PRIMARY KEY (src, dst, rel)
   );
   CREATE INDEX IF NOT EXISTS links_dst ON links(dst);
+  CREATE TABLE IF NOT EXISTS messages (     -- chats, word for word (WhatsApp); people's stats come from here
+    id          TEXT PRIMARY KEY,
+    chat        TEXT NOT NULL,      -- the export's title: a number or a group name
+    chat_name   TEXT NOT NULL,      -- what the board calls it: the other person's name, or the group's
+    at          TEXT NOT NULL,      -- ISO
+    sender      TEXT NOT NULL,      -- 'you' or their name as saved in your phone
+    person      TEXT,               -- person:<slug> for their messages
+    text        TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS messages_chat ON messages(chat, at);
+  CREATE INDEX IF NOT EXISTS messages_person ON messages(person, at);
   CREATE TABLE IF NOT EXISTS events (       -- append-only history: what happened when
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     at          TEXT NOT NULL,

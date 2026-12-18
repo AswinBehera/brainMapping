@@ -1,0 +1,127 @@
+/* A field notebook / herbarium sheet: the land beside Boita's sea.
+   The board itself is one canvas (see app.js); this file styles the paper under it
+   and the chrome over it. */
+
+:root {
+  --paper: #f1ebdf;
+  --paper-2: #e9e1d1;
+  --ink: #231f1b;
+  --ink-2: #4a433b;
+  --pencil: #8c8376;
+  --rule: #d6ccb9;
+  --ochre: #dcc79a;
+  --ochre-ink: #5a4517;
+  --moss: #46553a;
+  --moss-pale: #d5dcc4;
+  --serif: "Iowan Old Style", "Palatino", "Book Antiqua", Georgia, serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); color: var(--ink); font-family: var(--serif);
+  -webkit-user-select: none; user-select: none; -webkit-font-smoothing: antialiased; }
+input, textarea, #panel .body, #panel h2, #panel .claude { -webkit-user-select: text; user-select: text; }
+
+/* paper: grain + a dot grid that moves with the board. Both sit UNDER the canvas, so
+   nothing is blended over the board on every frame. */
+#board {
+  position: fixed; inset: 0; cursor: grab;
+  background:
+    radial-gradient(circle at 1px 1px, rgba(35,31,27,.13) 1px, transparent 1.4px) var(--gx, 0) var(--gy, 0) / var(--grid, 32px) var(--grid, 32px),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .45 0 0 0 0 .38 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    var(--paper);
+}
+#board.panning { cursor: grabbing; }
+#board.over { cursor: pointer; }
+#board.moving { cursor: grabbing; }
+#cv { position: absolute; inset: 0; display: block; }
+#drag { position: fixed; top: 0; left: 0; right: 0; height: 52px; }
+
+/* ---------- top bar ---------- */
+#bar {
+  position: fixed; top: 12px; left: 88px; right: 14px; display: flex; gap: 10px; align-items: center; pointer-events: none;
+}
+#bar > * { pointer-events: auto; }
+.mark { background: var(--ink); color: var(--paper); padding: 8px 12px; border-radius: 3px; display: flex; gap: 10px; align-items: baseline; }
+.mark b { font-size: 17px; letter-spacing: -.01em; }
+#tally { font: 11px var(--mono); opacity: .75; white-space: nowrap; }
+.search input {
+  font: 14px var(--serif); background: #fbf8f1; color: var(--ink); border: 0; border-radius: 3px; padding: 9px 12px; width: 240px;
+  box-shadow: 0 1px 2px rgba(35,31,27,.15); outline: none;
+}
+.search input:focus { box-shadow: 0 0 0 2px var(--ink); }
+#sources { display: flex; gap: 4px; flex-wrap: wrap; }
+#sources button, #fit {
+  font: 11px var(--mono); border: 0; border-radius: 3px; padding: 7px 9px; cursor: pointer; background: #fbf8f1; color: var(--ink-2);
+  box-shadow: 0 1px 2px rgba(35,31,27,.15);
+}
+#sources button.off { background: transparent; color: var(--pencil); box-shadow: none; text-decoration: line-through; }
+#fit { margin-left: auto; }
+
+/* ---------- diet label (bottom left) ---------- */
+#diet {
+  position: fixed; left: 14px; bottom: 14px; background: #fbf8f1; padding: 12px 14px 10px; border-radius: 3px; width: 320px;
+  box-shadow: 0 1px 2px rgba(35,31,27,.15), 0 10px 30px -16px rgba(35,31,27,.4); font: 11px/1.4 var(--mono); color: var(--ink-2);
+}
+#diet h3 { font: 600 15px var(--serif); margin: 0 0 2px; color: var(--ink); }
+#diet p { margin: 0 0 8px; color: var(--pencil); font-family: var(--serif); font-size: 12px; font-style: italic; }
+#diet .row { display: grid; grid-template-columns: 64px 1fr 96px; gap: 8px; align-items: center; margin: 4px 0; }
+#diet .bar { height: 8px; background: var(--paper-2); border-radius: 1px; position: relative; overflow: hidden; }
+#diet .bar i { position: absolute; left: 0; top: 0; bottom: 0; }
+#diet .bar i.all { background: var(--rule); }
+#diet .bar i.fed { background: var(--ink-2); }
+#diet .bar i.spr { background: var(--moss); }
+#diet .num { text-align: right; white-space: nowrap; }
+#diet .key { display: flex; gap: 10px; margin-top: 8px; color: var(--pencil); }
+#diet .key span::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 4px; vertical-align: -1px; background: var(--c); }
+
+/* ---------- side panel ---------- */
+#panel {
+  position: fixed; top: 60px; right: 14px; bottom: 14px; width: 380px; background: #fbf8f1; border-radius: 3px; overflow: auto;
+  box-shadow: 0 1px 2px rgba(35,31,27,.15), 0 20px 50px -20px rgba(35,31,27,.5); padding: 18px 20px 24px;
+}
+#panel .close { position: absolute; right: 10px; top: 8px; border: 0; background: none; font-size: 22px; cursor: pointer; color: var(--pencil); }
+#panel h2 { font-size: 21px; line-height: 1.2; margin: 4px 24px 8px 0; font-weight: 600; }
+#panel .meta { font: 11px/1.5 var(--mono); color: var(--pencil); margin-bottom: 12px; }
+#panel .meta a { color: var(--ink-2); }
+#panel .hero { width: 100%; max-height: 320px; object-fit: contain; background: var(--paper-2); display: block; margin: 0 0 12px; }
+#panel .body { font-size: 14px; line-height: 1.5; color: var(--ink-2); white-space: pre-wrap; margin: 0 0 14px; }
+#panel .claude { background: var(--paper-2); padding: 10px 12px; border-radius: 2px; margin: 0 0 14px; font-size: 13.5px; line-height: 1.5; }
+#panel .claude small { display: block; font: 10px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--pencil); margin-bottom: 4px; }
+#panel .claude .q { font-style: italic; margin-top: 6px; color: var(--ink); }
+#panel textarea {
+  width: 100%; font: italic 15px/1.45 var(--serif); background: var(--paper); border: 0; border-radius: 2px; padding: 10px; color: var(--ink);
+  resize: vertical; min-height: 90px; outline: none;
+}
+#panel textarea:focus { box-shadow: 0 0 0 2px var(--ink); }
+#panel .row { display: flex; gap: 8px; align-items: center; margin: 8px 0 14px; }
+#panel select { flex: 1; min-width: 0; }
+#panel select, #panel button.act {
+  font: 12px var(--mono); border: 0; border-radius: 3px; padding: 7px 10px; background: var(--paper-2); color: var(--ink); cursor: pointer;
+}
+#panel button.act.primary { background: var(--ink); color: var(--paper); }
+#panel h4 { font: 10px var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--pencil); margin: 18px 0 6px; }
+#panel ul.ties { list-style: none; padding: 0; margin: 0; }
+#panel ul.ties li { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; font-size: 14px; border-bottom: 1px solid var(--paper-2); }
+#panel ul.ties li span { font: 10px var(--mono); color: var(--pencil); }
+#panel ul.ties li a { cursor: pointer; text-decoration: underline; text-decoration-color: var(--rule); }
+#panel ul.ties button { border: 0; background: none; color: var(--pencil); cursor: pointer; }
+#panel .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+#panel .grid img, #panel .grid div { width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--paper-2); cursor: pointer; font-size: 8px; overflow: hidden; padding: 2px; }
+
+#hint {
+  position: fixed; right: 14px; bottom: 14px; font: 11px var(--mono); color: var(--pencil); background: rgba(241,235,223,.85); padding: 6px 8px; border-radius: 3px;
+}
+#panel:not([hidden]) ~ #hint { display: none; }
+
+#jot { position: fixed; z-index: 30; width: 260px; background: #fbf8f1; padding: 8px; border-radius: 2px; box-shadow: 0 10px 30px -10px rgba(35,31,27,.5); }
+#jot textarea { width: 100%; border: 0; outline: none; font: italic 15px/1.4 var(--serif); background: transparent; resize: none; }
+#jot div { display: flex; justify-content: space-between; align-items: center; font: 10px var(--mono); color: var(--pencil); }
+#jot button { font: 11px var(--mono); border: 0; background: var(--ink); color: var(--paper); padding: 5px 9px; border-radius: 2px; cursor: pointer; }
+
+/* people: a person's numbers, and who helps a project */
+#panel table.stats { width: 100%; border-collapse: collapse; margin: 6px 0 4px; font-size: 13px; }
+#panel table.stats th { text-align: left; font: 10px var(--mono); color: var(--pencil); text-transform: uppercase; padding: 5px 8px 5px 0; font-weight: normal; }
+#panel table.stats td { text-align: right; padding: 5px 0; border-bottom: 1px solid var(--paper-2); font-variant-numeric: tabular-nums; }
+#panel ul.ties.people li { flex-wrap: wrap; }
+#panel ul.ties.people li small { flex-basis: 100%; font-size: 12px; color: var(--ink-2, #4a433b); line-height: 1.35; }

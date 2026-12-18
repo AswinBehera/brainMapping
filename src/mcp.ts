@@ -7,6 +7,7 @@
 
 import { createInterface } from "node:readline";
 import { open, upsertSpark, upsertNode, link, now, parseRow, type Rel } from "./db.ts";
+import { analyse, render } from "./shores.ts";
 
 const d = open();
 const LIGHT = "id, source, url, title, summary, reading, kind, collection, status, saved_at";
@@ -20,7 +21,7 @@ const tools = [
         WHERE sparks_fts MATCH ? AND s.status!='compost' ORDER BY rank LIMIT ?`).all(q, a.limit ?? 20);
     } },
   { name: "list_nodes", description: "List Aswin's projects, learning threads, candidate projects and thoughts on the map, with how many saves feed each.",
-    inputSchema: { type: "object", properties: { type: { type: "string", enum: ["project", "thread", "candidate", "thought"] } } },
+    inputSchema: { type: "object", properties: { type: { type: "string", enum: ["project", "thread", "candidate", "thought", "person"] } } },
     run: (a: { type?: string }) => d.prepare(`SELECT n.id, n.type, n.title, n.status, (SELECT count(*) FROM links l WHERE l.dst=n.id) AS ties
       FROM nodes n ${a.type ? "WHERE n.type=?" : ""} ORDER BY ties DESC`).all(...(a.type ? [a.type] : [])) },
   { name: "get_node", description: "One project/thread/thought with its description and every save tied to it (strongest first). Use to load a project's references, e.g. get_node('project:boita').",
@@ -33,6 +34,25 @@ const tools = [
       const nodes = d.prepare(`SELECT l.rel, n.id, n.title, n.type FROM links l JOIN nodes n ON n.id = CASE WHEN l.src=? THEN l.dst ELSE l.src END
         WHERE (l.src=? OR l.dst=?) AND n.id != ?`).all(a.id, a.id, a.id, a.id);
       return { ...n, sparks, nodes };
+    } },
+  { name: "people", description: "Who helps Aswin's projects and who he is bringing along (from his WhatsApp chats): each person with who they are to his work, the projects they help, the ones he's nurturing them for, message counts and when they last talked. Pass project to get only the people around one project, e.g. people({project:'project:serverbound'}).",
+    inputSchema: { type: "object", properties: { project: { type: "string" } } },
+    run: (a: { project?: string }) => {
+      const ppl = d.prepare(`SELECT id, title, body FROM nodes WHERE type='person' ${a.project ? "AND id IN (SELECT src FROM links WHERE dst=? AND rel IN ('helps','nurturing'))" : ""} ORDER BY title`)
+        .all(...(a.project ? [a.project] : [])) as { id: string }[];
+      return ppl.map((p) => ({
+        ...p,
+        helps: d.prepare("SELECT l.dst AS id, n.title, l.by, l.confidence, l.note FROM links l JOIN nodes n ON n.id=l.dst WHERE l.src=? AND l.rel='helps'").all(p.id),
+        nurturing: d.prepare("SELECT l.dst AS id, n.title, l.by, l.confidence, l.note FROM links l JOIN nodes n ON n.id=l.dst WHERE l.src=? AND l.rel='nurturing'").all(p.id),
+        their_messages: (d.prepare("SELECT count(*) n FROM messages WHERE person=?").get(p.id) as { n: number }).n,
+        last_heard: (d.prepare("SELECT max(at) t FROM messages WHERE person=?").get(p.id) as { t: string | null }).t,
+      }));
+    } },
+  { name: "shores", description: "Where Aswin's projects stand against their shores (the point each is feasible and used completely by one person), from the shore cards he marked: what each still owes and who it waits on, the bottlenecks across projects, the one action that pulls the most boats ashore, hoard pressure, drift, loops and possible merges. Pass project (e.g. 'project:datafolks') for one project's owed list. Read this before planning work on a project.",
+    inputSchema: { type: "object", properties: { project: { type: "string" }, format: { type: "string", enum: ["text", "json"] } } },
+    run: (a: { project?: string; format?: string }) => {
+      const x = analyse();
+      return a.format === "json" ? (a.project ? { ...x, nearest: x.nearest.filter((n) => n.project === a.project) } : x) : render(x, a.project);
     } },
   { name: "get_spark", description: "One save in full, with its ties.",
     inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },

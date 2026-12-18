@@ -370,7 +370,7 @@ async function openNode(id) {
   selected = id;
   const n = await api("/api/nodes/" + encodeURIComponent(id));
   pbody.innerHTML = `
-    <div class="meta">${n.type}${n.status ? " · " + esc(n.status) : ""}${n.origin && n.origin.startsWith("/") ? `<br>${esc(n.origin.replace(/^\/Users\/[^/]+/, "~"))}` : ""}</div>
+    <div class="meta">${n.type}${n.status ? " · " + esc(n.status) : ""}${n.origin && n.origin.startsWith("/") ? `<br>${esc(n.origin.replace(/^\/Users\/[^/]+/, "~"))}` : ""}${n.origin && n.origin.startsWith("http") ? `<br><a href="${esc(n.origin)}" target="_blank" rel="noreferrer">open in Notion ↗</a>` : ""}</div>
     <h2>${esc(n.title)}</h2>
     ${n.body ? `<p class="body">${esc(clip(n.body, 1200))}</p>` : ""}
     ${n.type === "candidate" ? `<div class="row"><button class="act primary" id="promote">this is a project now</button></div>` : ""}

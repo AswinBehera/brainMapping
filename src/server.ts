@@ -17,12 +17,15 @@
 //   DELETE /api/links                      { src, dst, rel? }
 //   GET    /api/search?q=
 //   GET    /api/events?since=<id>          change feed (Boita polls this)
+//   GET    /api/shores                     the shore cards, read into the graph when they change
+//   GET    /api/analysis[?format=text&project=]   nearest shore, bottlenecks, the one rope, pressure, drift, loops, merges
 
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { readFileSync, existsSync, statSync } from "node:fs";
 import { join, extname, normalize } from "node:path";
 import { open, upsertSpark, upsertNode, link, unlink, log, now, parseRow, MEDIA, ROOT,
   type SparkIn, type NodeType, type Rel } from "./db.ts";
+import { analyse, importShores, readCards, render, SHORE_TYPES } from "./shores.ts";
 
 const PORT = Number(process.env.BRAIN_PORT ?? 7461);
 const UI = join(ROOT, "src/ui");
@@ -62,13 +65,25 @@ function nodeFull(id: string) {
 }
 
 type Route = (req: IncomingMessage, res: ServerResponse, m: RegExpMatchArray, q: URLSearchParams) => unknown;
+// Shore nodes (shore, owed, who) and their links stay off the board's drawing unless asked for (?shores).
+const NO_SHORES = `type NOT IN (${SHORE_TYPES.map((t) => `'${t}'`).join(",")})`;
 const routes: [string, RegExp, Route][] = [
-  ["GET", /^\/api\/graph$/, () => ({
-    nodes: d.prepare("SELECT * FROM nodes").all(),
+  ["GET", /^\/api\/graph$/, (_q, _r, _m, q) => ({
+    nodes: d.prepare(`SELECT * FROM nodes ${q.has("shores") ? "" : "WHERE " + NO_SHORES}`).all(),
     sparks: d.prepare(`SELECT ${LIGHT} FROM sparks WHERE status!='compost'`).all().map((r) => parseRow(r as Record<string, unknown>)),
-    links: d.prepare("SELECT src, dst, rel, by, confidence FROM links").all(),
+    links: d.prepare(`SELECT src, dst, rel, by, confidence FROM links ${q.has("shores") ? "" : "WHERE rel NOT IN ('aims','owes','waits-on')"}`).all(),
     lastEvent: (d.prepare("SELECT max(id) m FROM events").get() as { m: number }).m,
   })],
+  // Shores and the analysis over them (src/shores.ts). The cards in data/shores are the truth; reading re-imports them when they change.
+  ["GET", /^\/api\/shores$/, () => ({ ...importShores(), cards: readCards() })],
+  ["POST", /^\/api\/shores\/import$/, () => importShores(true)],
+  ["GET", /^\/api\/analysis$/, (_q, res, _m, q) => {
+    const a = analyse();
+    if (q.get("format") !== "text") return a;
+    res.writeHead(200, { "content-type": "text/plain; charset=utf-8" });
+    res.end(render(a, q.get("project") ?? undefined) + "\n");
+    return undefined;
+  }],
   ["GET", /^\/api\/sparks$/, (_q, _r, _m, q) => {
     const where: string[] = [], args: (string | number)[] = [];
     if (q.get("status")) { where.push("s.status=?"); args.push(q.get("status")!); }
@@ -163,6 +178,7 @@ createServer(async (req, res) => {
         const m = url.pathname.match(re);
         if (m && req.method === method) {
           const out = await fn(req, res, m, url.searchParams);
+          if (res.writableEnded) return;
           return typeof out === "number" ? send(res, out, { error: out }) : send(res, 200, out);
         }
       }

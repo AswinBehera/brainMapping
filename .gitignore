@@ -1,3 +1,9 @@
 data/
 node_modules/
 .DS_Store
+native/target/
+native/gen/
+# promo video project: screen recordings of the real board, kept local
+teaser/
+*.db
+.env*
